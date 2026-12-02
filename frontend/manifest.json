@@ -1,16 +1,23 @@
 {
-  "id": "/",
-  "name": "SportMax - Gestión de Inventario Deportivo",
+  "name": "SportMax - Tienda Deportiva",
   "short_name": "SportMax",
-  "description": "Sistema de gestión de inventario para tienda deportiva con funcionamiento offline y sincronización.",
-  "start_url": "/",
-  "scope": "/",
+  "description": "Tienda deportiva con catálogo y gestión de inventario",
+  "start_url": "/index.html",
   "display": "standalone",
-  "background_color": "#f4f6fb",
-  "theme_color": "#172554",
-  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
   "icons": [
-    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
