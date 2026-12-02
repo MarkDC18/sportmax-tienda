@@ -22,8 +22,10 @@
     
     <!-- FORMULARIO IZQUIERDA -->
     <div class="admin-form-section">
-      <h2>Registrar Prenda</h2>
+      <h2>Registrar / Editar Prenda</h2>
       <form id="garment-form">
+        <input type="hidden" id="item-id"> <!-- Para saber si estamos editando -->
+        
         <div class="form-group">
           <label>Nombre del Artículo</label>
           <input id="name" required maxlength="120" placeholder="Ej: Camiseta de Fútbol">
@@ -74,6 +76,7 @@
         </div>
         
         <button type="submit" class="btn-save" id="btn-submit">Guardar Artículo</button>
+        <button type="button" id="btn-cancel-edit" style="display: none; width: 100%; margin-top: 10px; padding: 10px; background: #ccc; border: none; cursor: pointer; border-radius: 5px; font-weight: bold;">Cancelar Edición</button>
       </form>
     </div>
 
@@ -91,30 +94,40 @@
 
   </div>
 
-  <!-- SCRIPTS -->
-  <script src="/js/config.js"></script>
-  <script type="module" src="/js/firebase-init.js"></script>
-  <script src="/js/db.js"></script>
-  <script src="/js/sync-manager.js"></script>
-  
-  <!-- LÓGICA DEL ADMIN CON ELIMINAR DIRECTO EN FIREBASE -->
+  <!-- LÓGICA DEL ADMIN -->
   <script type="module">
-    // Importamos las funciones necesarias de Firebase
-    import { getFirestore, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // AQUÍ ESTÁN TUS CREDENCIALES REALES DE FIREBASE
+    const firebaseConfig = {
+      apiKey: "AIzaSyDlM1hAjcBVo0d6LBavadpYK2LZRZig0cgQ",
+      authDomain: "sportmax-app-6fe98.firebaseapp.com",
+      projectId: "sportmax-app-6fe98",
+      storageBucket: "sportmax-app-6fe98.firebasestorage.app",
+      messagingSenderId: "931889059587",
+      appId: "1:931889059587:web:aa09627a0a92a96a783b36"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
 
     document.addEventListener("DOMContentLoaded", () => {
       const form = document.getElementById("garment-form");
       const listContainer = document.getElementById("admin-product-list");
+      const btnCancelEdit = document.getElementById("btn-cancel-edit");
 
       const API_URL_ADMIN = window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL 
         ? window.APP_CONFIG.API_BASE_URL 
         : "https://sportmax-tienda.onrender.com";
 
-      // 1. GUARDAR PRODUCTO
+      // 1. GUARDAR O ACTUALIZAR PRODUCTO
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const btn = document.getElementById("btn-submit");
-        btn.textContent = "Guardando...";
+        const isEditing = document.getElementById("item-id").value !== "";
+        
+        btn.textContent = isEditing ? "Actualizando..." : "Guardando...";
         btn.disabled = true;
 
         const data = {
@@ -129,26 +142,43 @@
         };
 
         try {
-          const response = await fetch(`${API_URL_ADMIN}/api/garments`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data)
-          });
-
-          if (response.ok) {
-            alert("¡Producto guardado con éxito en Firebase!");
-            form.reset();
-            cargarListaAdmin(); 
+          if (isEditing) {
+            const id = document.getElementById("item-id").value;
+            const docRef = doc(db, "garments", id);
+            await updateDoc(docRef, data);
+            alert("¡Producto actualizado con éxito en Firebase!");
           } else {
-            alert("Error al guardar. Revisa los datos o la conexión.");
+            const response = await fetch(`${API_URL_ADMIN}/api/garments`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data)
+            });
+            if (response.ok) {
+              alert("¡Producto guardado con éxito en Firebase!");
+            } else {
+              alert("Error al guardar. Revisa los datos o la conexión.");
+            }
           }
+          
+          form.reset();
+          document.getElementById("item-id").value = "";
+          btnCancelEdit.style.display = "none";
+          btn.textContent = "Guardar Artículo";
+          cargarListaAdmin(); 
         } catch (error) {
-          console.error("Error de conexión:", error);
+          console.error("Error:", error);
           alert("Error de conexión. Asegúrate de que el Backend en Render esté despierto.");
-        } finally {
           btn.textContent = "Guardar Artículo";
           btn.disabled = false;
         }
+      });
+
+      // CANCELAR EDICIÓN
+      btnCancelEdit.addEventListener("click", () => {
+        form.reset();
+        document.getElementById("item-id").value = "";
+        btnCancelEdit.style.display = "none";
+        document.getElementById("btn-submit").textContent = "Guardar Artículo";
       });
 
       // 2. MOSTRAR PRODUCTOS
@@ -174,7 +204,7 @@
                 <p><span class="status-dot"></span> Sincronizado</p>
               </div>
               <div class="product-actions">
-                <button class="btn-edit" onclick="alert('Función Editar en desarrollo')">Editar</button>
+                <button class="btn-edit" onclick="prepararEdicion('${p.id}')">Editar</button>
                 <button class="btn-delete" onclick="eliminarProductoAdmin('${p.id}')">Eliminar</button>
               </div>
             </div>
@@ -186,37 +216,50 @@
         }
       };
 
-      // 3. FUNCIÓN PARA ELIMINAR PRODUCTO (DIRECTO EN FIREBASE)
+      // 3. PREPARAR EDICIÓN (Llena el formulario)
+      window.prepararEdicion = function(id) {
+        const producto = window.listaProductosAdmin.find(p => p.id === id);
+        if (!producto) return;
+
+        document.getElementById("item-id").value = producto.id;
+        document.getElementById("name").value = producto.name || "";
+        document.getElementById("type").value = producto.type || "";
+        document.getElementById("brand").value = producto.brand || "";
+        document.getElementById("description").value = producto.description || "";
+        document.getElementById("size").value = producto.size || "";
+        document.getElementById("color").value = producto.color || "";
+        document.getElementById("price").value = producto.price || 0;
+        document.getElementById("stock").value = producto.stock || 0;
+
+        document.getElementById("btn-submit").textContent = "Actualizar Artículo";
+        btnCancelEdit.style.display = "block";
+        
+        document.querySelector('.admin-form-section').scrollIntoView({ behavior: 'smooth' });
+      };
+
+      // 4. ELIMINAR PRODUCTO (DIRECTO EN FIREBASE)
       window.eliminarProductoAdmin = async function(id) {
         if (!confirm("¿Estás seguro de que deseas eliminar este producto de Firebase?")) return;
 
         try {
-          // Obtenemos la base de datos de Firestore (asumiendo que ya se inicializó en firebase-init.js)
-          // Si tienes problemas, puedes usar: const db = getFirestore(); 
-          const db = window.db || getFirestore(); 
-
-          // Referencia al documento en la colección "garments"
           const docRef = doc(db, "garments", id);
-          
-          // Borramos el documento de Firebase
           await deleteDoc(docRef);
-
+          
           alert("Producto eliminado exitosamente de Firebase.");
-          document.getElementById(`producto-${id}`).remove(); // Lo quitamos de la pantalla al instante
+          document.getElementById(`producto-${id}`).remove();
           
         } catch (error) {
           console.error("Error al eliminar en Firebase:", error);
-          alert("Error al intentar borrar en Firebase. Revisa la consola (F12) para más detalles.");
+          alert("Error al intentar borrar en Firebase. Revisa la consola (F12).");
         }
       };
 
-      // 4. BOTÓN SINCRONIZAR (Despertar servidor)
+      // 5. BOTÓN SINCRONIZAR
       const syncBtn = document.getElementById("sync-now");
       if (syncBtn) {
         syncBtn.addEventListener("click", async () => {
           const textoOriginal = syncBtn.innerHTML;
           syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Despertando...';
-          
           try {
             await fetch(`${API_URL_ADMIN}/api/garments`);
             cargarListaAdmin();
