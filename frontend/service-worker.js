@@ -1,37 +1,54 @@
-const CACHE = "sportmax-shell-v1"; // <-- CAMBIADO
-const SHELL = ["/", "/index.html", "/manifest.json", "/css/styles.css",
-  "/js/config.js", "/js/firebase-init.js", "/js/db.js", "/js/sync-manager.js", "/js/app.js",
-  "/offline.html", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE_NAME = 'sportmax-v1';
+const urlsToCache = [
+  '/',
+  '/index.html',
+  '/admin.html',
+  '/css/styles.css',
+  '/css/admin.css',
+  '/js/app.js',
+  '/js/config.js',
+  '/js/firebase-init.js',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png'
+];
 
-self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
-  self.skipWaiting();
+// Instalación del Service Worker
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => {
+        console.log('Abriendo caché');
+        return cache.addAll(urlsToCache);
+      })
+  );
 });
 
-self.addEventListener("activate", event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
+// Interceptar peticiones (Modo Offline)
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request)
+      .then(response => {
+        // Si el archivo está en caché, lo devuelve. Si no, lo busca en internet.
+        if (response) {
+          return response;
+        }
+        return fetch(event.request);
+      })
+  );
 });
 
-self.addEventListener("fetch", event => {
-  const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  
-  event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response.ok) {
-        const cache = await caches.open(CACHE);
-        cache.put(request, response.clone());
-      }
-      return response;
-    } catch {
-      return (await caches.match("/offline.html")) || new Response("Sin conexión", {status: 503});
-    }
-  })());
+// Actualizar el Service Worker
+self.addEventListener('activate', event => {
+  const cacheWhitelist = [CACHE_NAME];
+  event.waitUntil(
+    caches.keys().then(cacheNames => {
+      return Promise.all(
+        cacheNames.map(cacheName => {
+          if (cacheWhitelist.indexOf(cacheName) === -1) {
+            return caches.delete(cacheName);
+          }
+        })
+      );
+    })
+  );
 });
