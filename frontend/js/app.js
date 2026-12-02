@@ -10,15 +10,12 @@ let productosMujeres = [];
 let productosNinos = [];
 
 async function cargarProductos() {
-  // 1. CARGAMOS PRODUCTOS DEMO PARA QUE SE VEA LLENO DE INMEDIATO
   cargarProductosDemo(); 
 
-  // 2. INTENTAMOS CONECTAR CON EL BACKEND
   try {
     const response = await fetch(`${API_URL}/api/garments`);
     if (response.ok) {
       const productos = await response.json();
-      // Si Firebase tiene productos, los agregamos a la lista global
       if (productos.length > 0) {
         window.productosGlobales = [...productos, ...window.productosGlobales]; 
       }
@@ -150,13 +147,11 @@ window.irAlPago = () => { if (carrito.length === 0) return alert("Agrega product
 window.volverAlCarrito = () => { $("cart-step-2").style.display = "none"; $("cart-step-1").style.display = "block"; };
 $("payment-form").addEventListener("submit", (e) => { e.preventDefault(); alert("¡Pago Exitoso!"); carrito = []; $("cart-count").textContent = "0"; $("cart-modal").style.display = "none"; $("payment-form").reset(); });
 
-// --- INICIALIZACIÓN Y BOTÓN DE SINCRONIZAR (DESPERTAR SERVIDOR) ---
 document.addEventListener("DOMContentLoaded", () => {
   cargarProductos(); 
 
-  // Lógica para el botón de Sincronizar
+  // BOTÓN SINCRONIZAR
   const btnSync = document.getElementById("sync-now");
-  
   if (btnSync) {
     btnSync.addEventListener("click", async () => {
       const textoOriginal = btnSync.innerHTML;
@@ -164,22 +159,17 @@ document.addEventListener("DOMContentLoaded", () => {
       btnSync.disabled = true;
 
       try {
-        // Petición rápida para despertar Render
         await fetch("https://sportmax-tienda.onrender.com/api/garments", { 
           method: 'GET',
           headers: { 'Accept': 'application/json' }
         });
 
         btnSync.innerHTML = '<i class="fas fa-check"></i> Sincronizado';
-        
-        // Recargamos los productos después de despertar
-        if (typeof cargarProductos === 'function') {
-          cargarProductos();
-        }
+        if (typeof cargarProductos === 'function') cargarProductos();
 
       } catch (error) {
         console.error("Error al sincronizar:", error);
-        alert("El servidor está tardando en despertar. Intenta de nuevo en unos segundos.");
+        alert("El servidor está tardando en despertar. Intenta de nuevo.");
         btnSync.innerHTML = textoOriginal;
       } finally {
         setTimeout(() => {
@@ -187,6 +177,19 @@ document.addEventListener("DOMContentLoaded", () => {
           btnSync.disabled = false;
         }, 2000);
       }
+    });
+  }
+
+  // REGISTRO DEL SERVICE WORKER (PARA QUE SE PUEDA INSTALAR EN PC)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/service-worker.js')
+        .then(registration => {
+          console.log('Service Worker registrado con éxito:', registration.scope);
+        })
+        .catch(error => {
+          console.log('Fallo al registrar el Service Worker:', error);
+        });
     });
   }
 });
