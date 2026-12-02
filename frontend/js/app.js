@@ -10,10 +10,10 @@ let productosMujeres = [];
 let productosNinos = [];
 
 async function cargarProductos() {
-  // FORZAMOS LA CARGA DE PRODUCTOS DEMO PARA QUE SE VEA LLENO
+  // 1. CARGAMOS PRODUCTOS DEMO PARA QUE SE VEA LLENO DE INMEDIATO
   cargarProductosDemo(); 
 
-  // LUEGO INTENTAMOS CONECTAR CON EL BACKEND
+  // 2. INTENTAMOS CONECTAR CON EL BACKEND
   try {
     const response = await fetch(`${API_URL}/api/garments`);
     if (response.ok) {
@@ -150,6 +150,43 @@ window.irAlPago = () => { if (carrito.length === 0) return alert("Agrega product
 window.volverAlCarrito = () => { $("cart-step-2").style.display = "none"; $("cart-step-1").style.display = "block"; };
 $("payment-form").addEventListener("submit", (e) => { e.preventDefault(); alert("¡Pago Exitoso!"); carrito = []; $("cart-count").textContent = "0"; $("cart-modal").style.display = "none"; $("payment-form").reset(); });
 
+// --- INICIALIZACIÓN Y BOTÓN DE SINCRONIZAR (DESPERTAR SERVIDOR) ---
 document.addEventListener("DOMContentLoaded", () => {
   cargarProductos(); 
+
+  // Lógica para el botón de Sincronizar
+  const btnSync = document.getElementById("sync-now");
+  
+  if (btnSync) {
+    btnSync.addEventListener("click", async () => {
+      const textoOriginal = btnSync.innerHTML;
+      btnSync.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Despertando servidor...';
+      btnSync.disabled = true;
+
+      try {
+        // Petición rápida para despertar Render
+        await fetch("https://sportmax-tienda.onrender.com/api/garments", { 
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+
+        btnSync.innerHTML = '<i class="fas fa-check"></i> Sincronizado';
+        
+        // Recargamos los productos después de despertar
+        if (typeof cargarProductos === 'function') {
+          cargarProductos();
+        }
+
+      } catch (error) {
+        console.error("Error al sincronizar:", error);
+        alert("El servidor está tardando en despertar. Intenta de nuevo en unos segundos.");
+        btnSync.innerHTML = textoOriginal;
+      } finally {
+        setTimeout(() => {
+          btnSync.innerHTML = textoOriginal;
+          btnSync.disabled = false;
+        }, 2000);
+      }
+    });
+  }
 });
