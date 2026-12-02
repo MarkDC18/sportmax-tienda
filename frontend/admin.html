@@ -97,8 +97,11 @@
   <script src="/js/db.js"></script>
   <script src="/js/sync-manager.js"></script>
   
-  <!-- LÓGICA DEL ADMIN CON ELIMINAR FUNCIONAL -->
-  <script>
+  <!-- LÓGICA DEL ADMIN CON ELIMINAR DIRECTO EN FIREBASE -->
+  <script type="module">
+    // Importamos las funciones necesarias de Firebase
+    import { getFirestore, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
     document.addEventListener("DOMContentLoaded", () => {
       const form = document.getElementById("garment-form");
       const listContainer = document.getElementById("admin-product-list");
@@ -183,26 +186,27 @@
         }
       };
 
-      // 3. FUNCIÓN PARA ELIMINAR PRODUCTO
+      // 3. FUNCIÓN PARA ELIMINAR PRODUCTO (DIRECTO EN FIREBASE)
       window.eliminarProductoAdmin = async function(id) {
-        if (!confirm("¿Estás seguro de que deseas eliminar este producto?")) return;
+        if (!confirm("¿Estás seguro de que deseas eliminar este producto de Firebase?")) return;
 
         try {
-          // Intentamos borrar usando tu API en C#
-          const response = await fetch(`${API_URL_ADMIN}/api/garments/${id}`, {
-            method: "DELETE"
-          });
+          // Obtenemos la base de datos de Firestore (asumiendo que ya se inicializó en firebase-init.js)
+          // Si tienes problemas, puedes usar: const db = getFirestore(); 
+          const db = window.db || getFirestore(); 
 
-          if (response.ok) {
-             alert("Producto eliminado exitosamente de la base de datos.");
-             document.getElementById(`producto-${id}`).remove(); // Lo quitamos de la pantalla
-          } else {
-             // Si tu API no tiene la ruta DELETE, avisamos al usuario
-             alert("No se pudo eliminar desde el servidor. Es posible que la API en C# no tenga la ruta DELETE implementada.");
-          }
+          // Referencia al documento en la colección "garments"
+          const docRef = doc(db, "garments", id);
+          
+          // Borramos el documento de Firebase
+          await deleteDoc(docRef);
+
+          alert("Producto eliminado exitosamente de Firebase.");
+          document.getElementById(`producto-${id}`).remove(); // Lo quitamos de la pantalla al instante
+          
         } catch (error) {
-          console.error("Error al eliminar:", error);
-          alert("Error de red. Asegúrate de que Render esté despierto.");
+          console.error("Error al eliminar en Firebase:", error);
+          alert("Error al intentar borrar en Firebase. Revisa la consola (F12) para más detalles.");
         }
       };
 
