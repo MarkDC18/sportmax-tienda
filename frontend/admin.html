@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&display=swap" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   
-  <!-- RUTA CORREGIDA -->
+  <!-- RUTA DEL CSS -->
   <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
@@ -91,21 +91,23 @@
 
   </div>
 
-  <!-- RUTAS CORREGIDAS -->
-  <script src="js/config.js"></script>
-  <script type="module" src="js/firebase-init.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/sync-manager.js"></script>
+  <!-- SCRIPTS -->
+  <script src="/js/config.js"></script>
+  <script type="module" src="/js/firebase-init.js"></script>
+  <script src="/js/db.js"></script>
+  <script src="/js/sync-manager.js"></script>
   
-  <!-- LÓGICA EXCLUSIVA DEL ADMIN -->
+  <!-- LÓGICA DEL ADMIN CON ELIMINAR FUNCIONAL -->
   <script>
-    const API_URL_ADMIN = window.APP_CONFIG.API_BASE_URL;
-
     document.addEventListener("DOMContentLoaded", () => {
       const form = document.getElementById("garment-form");
       const listContainer = document.getElementById("admin-product-list");
-      const syncBtn = document.getElementById("sync-now");
 
+      const API_URL_ADMIN = window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL 
+        ? window.APP_CONFIG.API_BASE_URL 
+        : "https://sportmax-tienda.onrender.com";
+
+      // 1. GUARDAR PRODUCTO
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const btn = document.getElementById("btn-submit");
@@ -135,16 +137,18 @@
             form.reset();
             cargarListaAdmin(); 
           } else {
-            alert("Error al guardar. Revisa los datos.");
+            alert("Error al guardar. Revisa los datos o la conexión.");
           }
         } catch (error) {
-          alert("Error de conexión. Asegúrate de que Render esté despierto.");
+          console.error("Error de conexión:", error);
+          alert("Error de conexión. Asegúrate de que el Backend en Render esté despierto.");
         } finally {
           btn.textContent = "Guardar Artículo";
           btn.disabled = false;
         }
       });
 
+      // 2. MOSTRAR PRODUCTOS
       window.cargarListaAdmin = async function() {
         listContainer.innerHTML = '<p style="text-align: center; color: #94a3b8;">Cargando...</p>';
         try {
@@ -156,8 +160,10 @@
             return;
           }
 
+          window.listaProductosAdmin = productos;
+
           listContainer.innerHTML = productos.map(p => `
-            <div class="product-item">
+            <div class="product-item" id="producto-${p.id}">
               <div class="product-info">
                 <h3>${p.name}</h3>
                 <p>Talla: ${p.size || '-'} | Color: ${p.color || '-'} | Stock: ${p.stock}</p>
@@ -166,7 +172,7 @@
               </div>
               <div class="product-actions">
                 <button class="btn-edit" onclick="alert('Función Editar en desarrollo')">Editar</button>
-                <button class="btn-delete" onclick="alert('Función Eliminar en desarrollo')">Eliminar</button>
+                <button class="btn-delete" onclick="eliminarProductoAdmin('${p.id}')">Eliminar</button>
               </div>
             </div>
           `).join('');
@@ -177,10 +183,44 @@
         }
       };
 
+      // 3. FUNCIÓN PARA ELIMINAR PRODUCTO
+      window.eliminarProductoAdmin = async function(id) {
+        if (!confirm("¿Estás seguro de que deseas eliminar este producto?")) return;
+
+        try {
+          // Intentamos borrar usando tu API en C#
+          const response = await fetch(`${API_URL_ADMIN}/api/garments/${id}`, {
+            method: "DELETE"
+          });
+
+          if (response.ok) {
+             alert("Producto eliminado exitosamente de la base de datos.");
+             document.getElementById(`producto-${id}`).remove(); // Lo quitamos de la pantalla
+          } else {
+             // Si tu API no tiene la ruta DELETE, avisamos al usuario
+             alert("No se pudo eliminar desde el servidor. Es posible que la API en C# no tenga la ruta DELETE implementada.");
+          }
+        } catch (error) {
+          console.error("Error al eliminar:", error);
+          alert("Error de red. Asegúrate de que Render esté despierto.");
+        }
+      };
+
+      // 4. BOTÓN SINCRONIZAR (Despertar servidor)
+      const syncBtn = document.getElementById("sync-now");
       if (syncBtn) {
-        syncBtn.addEventListener("click", () => {
-          alert("Sincronización completada.");
-          cargarListaAdmin(); 
+        syncBtn.addEventListener("click", async () => {
+          const textoOriginal = syncBtn.innerHTML;
+          syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Despertando...';
+          
+          try {
+            await fetch(`${API_URL_ADMIN}/api/garments`);
+            cargarListaAdmin();
+          } catch (e) {
+            alert("Servidor despertando. Intenta de nuevo en unos segundos.");
+          } finally {
+            setTimeout(() => syncBtn.innerHTML = textoOriginal, 2000);
+          }
         });
       }
 
